@@ -29,15 +29,15 @@
 
 \begin{abstract}
 \noindent
-In Homework 1 we released an anonymised \emph{dataset} of Vermont Google reviews
-and protected it with $k$-anonymity. Here the output is not data but a
-\emph{statistic}: the number of users whose favourite kind of place is each of
-the 1{,}306 place categories in the data. Each of the 288{,}178 users holds one
-private value, the category of the place they review most, and their phone
-protects it with RAPPOR, a local differential privacy mechanism, before anything
-is sent. The server only ever sees noisy bit vectors. We show two things: that
-publishing the counts without DP loses to a trivial differencing attack, and that
-with local DP the server still recovers the top-10 categories, at a price in
+Homework 1 released an anonymised \emph{dataset} of Vermont Google reviews,
+protected by $k$-anonymity. This homework releases a \emph{statistic} instead of
+records: how many users have each of the 1{,}306 place categories as their
+favourite kind of place. Every one of the 288{,}178 users holds a single private
+value, the category of the place they review most, and the phone --- not the
+server --- protects it with RAPPOR before anything leaves the device. What
+reaches Google is a vector of flipped bits. Two results follow. Published without
+DP, the counts surrender an individual to a two-line differencing attack;
+published through RAPPOR, they still recover the true top-10, at a cost in
 $\varepsilon$ that we measure against a central-DP baseline.
 \end{abstract}
 
@@ -46,58 +46,49 @@ $\varepsilon$ that we measure against a central-DP baseline.
 %=====================================================================
 
 \paragraph{What changed with respect to Homework 1.}
-Homework 1 answered the question ``can we publish this table without identifying
-anyone?'' and answered it with $k$-anonymity over quasi-identifiers. The
-guarantee is about a \emph{release of records}, it assumes the analyst is
-trusted once the file exists, and it says nothing about repeated or aggregate
-releases. Differential privacy answers a different question: whether an
-\emph{answer} to a query is almost the same when one person's data is added or
-removed. That is the setting of this homework, and it is the one that matches
-how a platform actually uses review data: it computes statistics, it does not
-hand out rows.
+Homework 1 asked whether a table of reviews could be published without
+identifying anyone, and answered with $k$-anonymity over quasi-identifiers. That
+guarantee is about a release of records. It assumes the analyst can be trusted
+once the file exists, and it says nothing about repeated releases or about
+aggregate answers. Differential privacy asks a different question: whether an
+answer to a query barely changes when one person's data enters or leaves. That is
+the setting here, and it is closer to how a platform actually consumes review
+data. It computes statistics; it does not hand out rows.
 
 \paragraph{The scenario.}
-Google's local app wants to know which kinds of places Vermonters care about
-most, for example to prioritise which categories to surface in a city guide. The
-natural input is a per-user attribute: \emph{the category of the place the user
-reviews most}. It is a string drawn from a known list of 1{,}306 Google place
-categories, and it is personal: it is close to saying what someone does in their
-free time.
+Google's local app would like to know which kinds of places Vermonters care about
+most, so that it can decide which categories to surface in a city guide. The
+input it needs is a per-user attribute: the category of the place a user reviews
+most. It is a string drawn from a known list of 1{,}306 Google place categories,
+and it is personal --- as good as a summary of what somebody does with their
+evenings.
 
-The user does not trust Google with that string. So the phone does the work: it
-encodes the string in a Bloom filter, randomises the bits, and sends only the
-randomised bits. This is RAPPOR \cite{rappor}, the mechanism Chrome shipped for
-collecting client-side settings, and the reason we picked it is that it is one of
-the mechanisms the course has no code for (DP3, slide~2). The server adds up the
-noisy reports, removes the known bias, and matches the result against the
-candidate list.
+That string is exactly what the user will not hand to Google. So the work moves
+to the phone: encode the string in a Bloom filter, randomise the bits, send the
+randomised bits and nothing else. This is RAPPOR \cite{rappor}, the mechanism
+Chrome shipped for collecting client-side settings. We picked it because the
+course has no code for it (DP3, slide~2). The assignment is to build the
+mechanism, not to call one.
 
 \paragraph{Where the privacy comes from.}
-Two properties make this clean.
-\begin{itemize}
-  \item \textbf{Local, not central.} The guarantee holds against the server
-        itself, not only against an analyst who receives its output. The server
-        never holds a true value, so a subpoena, a leak or a curious engineer
-        cannot reveal one.
-  \item \textbf{One user, one report.} Every user sends exactly one report about
-        one value, so protecting ``one report'' is the same as protecting ``one
-        person''. There is no contribution bounding step and no composition
-        across a user's reviews, which is where the user-level guarantee of a
-        naive per-review DP would otherwise fail.
-\end{itemize}
+Two properties keep the guarantee clean. \emph{Local, not central}: the bound
+holds against the server itself, so a subpoena, a leak or a curious engineer at
+Google has nothing to reveal. \emph{One user, one report}: each user sends a
+single report about a single value, which makes protecting one report the same as
+protecting one person. No contribution bounding is required, and no composition
+across a user's reviews --- the step where a naive per-review DP would quietly
+fail.
 
 \paragraph{What we deliver.}
-\begin{enumerate}
-  \item One favourite category per user, plus the public candidate list and the
-        ground-truth counts (Section~\ref{sec:data}).
-  \item A differencing attack that recovers one user's value from two published
-        counts, with and without DP (Section~\ref{sec:risks}).
-  \item RAPPOR, client and server, with fixed parameters and $\varepsilon$ as the
-        only knob (Section~\ref{sec:rappor}).
-  \item A central-DP baseline and a utility--privacy (r-u) map over
-        $\varepsilon \in \{0.5, 1, 2, 4, 8\}$, plus the recovered top-10 at
-        $\varepsilon = 4$ (Section~\ref{sec:discussion}).
-\end{enumerate}
+The report follows the pipeline.
+Section~\ref{sec:data} turns the raw dumps into one favourite category per user,
+together with the public candidate list and the ground-truth counts.
+Section~\ref{sec:risks} attacks two published releases, with and without DP.
+Section~\ref{sec:rappor} is RAPPOR itself, client and server, with fixed
+parameters and $\varepsilon$ as the only knob. Section~\ref{sec:discussion} puts
+it on an r-u map against a central-DP baseline over
+$\varepsilon \in \{0.5, 1, 2, 4, 8\}$, and prints the recovered top-10 at
+$\varepsilon = 4$.
 
 %=====================================================================
 \section{Data}
@@ -105,36 +96,40 @@ Two properties make this clean.
 %=====================================================================
 
 \paragraph{Sources and filtering.}
-We use the raw Vermont dumps rather than the anonymised files of Homework 1,
-because DP needs to know \emph{who} is protected: the anonymised releases have no
-\texttt{user\_id}, so a user-level guarantee cannot even be stated on them.
-From \texttt{review-Vermont.json} (852{,}203 reviews) and
-\texttt{meta-Vermont.json} (11{,}243 places, 48 duplicate identifiers), we
+We work from the raw Vermont dumps rather than from the anonymised files of
+Homework 1, for a reason that is easy to miss: DP has to know \emph{who} is
+protected. The anonymised releases carry no \texttt{user\_id}, so a user-level
+guarantee cannot even be stated on them. From \texttt{review-Vermont.json}
+(852{,}203 reviews) and \texttt{meta-Vermont.json} (11{,}243 places, 48 duplicate
+identifiers) the pipeline is short:
 
 \begin{enumerate}
   \item drop the 10{,}293 reviews without a \texttt{user\_id} (1.2\,\%);
-  \item join the remaining reviews to the places on \texttt{gmap\_id} and take
-        the first entry of the place's category list as the place's category;
+  \item join the rest to the places on \texttt{gmap\_id}, and take the first entry
+        of the place's category list as the place's category;
   \item drop 192 further reviews whose place has no category at all;
-  \item keep, for each user, the category they reviewed most. Ties are broken
-        uniformly at random with a fixed seed.
+  \item keep, per user, the category they reviewed most, breaking ties uniformly
+        at random with a fixed seed.
 \end{enumerate}
 
-This leaves \textbf{288{,}178 users}. The real \texttt{user\_id} is dropped from
-the output and never used again; the table we keep is \texttt{user\_idx} plus a
-category. The candidate list is built from the places, not from the users'
-answers: 1{,}306 distinct categories appear in \texttt{meta-Vermont.json}, of
-which 1{,}199 are the favourite of at least one user. The remaining 107 are
-possible answers that nobody gave, which matters for the decoding step: they are
-part of the search space the server must rule out.
+A place can carry several categories; keeping the first is what lets every
+review contribute exactly one value to a user's tally.
+
+What survives is \textbf{288{,}178 users}. The real \texttt{user\_id} disappears
+at this point and is never used again; the table the rest of the report sees is
+\texttt{user\_idx} plus a category. The candidate list comes from the places, not
+from the users' answers: 1{,}306 distinct categories appear in
+\texttt{meta-Vermont.json}, of which 1{,}199 are the favourite of at least one
+user. The other 107 are answers nobody gave, and they matter. They are part of
+the space the server has to rule out.
 
 \paragraph{The tail is the hard part.}
-Table~\ref{tab:true-top10} gives the ground truth. The distribution is extremely
-skewed: the top 10 categories cover 29.4\,\% of users, 31 categories cover half
-of them, and at the other end 424 categories have at most 10 users, 78 of them a
-single user. A mechanism that is accurate on the top-10 can still be useless in
-the tail, and a mechanism that resolves the tail exactly would be leaking the
-individuals in it. This is the tension the r-u map makes visible.
+Table~\ref{tab:true-top10} is the ground truth, and it is badly skewed. The top
+10 categories cover 29.4\,\% of users; 31 categories cover half of them. At the
+other end, 424 categories have at most 10 users and 78 have exactly one. A
+mechanism that is accurate on the top-10 can still be useless in the tail, and a
+mechanism that resolved the tail exactly would be leaking the people in it. That
+tension is what the r-u map makes visible.
 
 \begin{table}[t]
   \centering
@@ -162,71 +157,70 @@ individuals in it. This is the tension the r-u map makes visible.
   \end{tabular}
 \end{table}
 
-\paragraph{A note on ties, and on reproducibility.}
-28.1\,\% of users have a tie for their most-reviewed category, so the choice of
-tie-breaking is not cosmetic. Our random tie-breaking gives the counts of
-Table~\ref{tab:true-top10}; breaking ties deterministically on the first category
-seen in the review file gives Restaurant 13{,}339, American restaurant 13{,}003
-and Pizza restaurant 10{,}208 instead. The two differ by up to 5\,\% on the
-individual counts, and the order of the top two swaps, because Restaurant and
-American restaurant are 1.2\,\% apart. Every number in this report comes from the
-random rule with seed 0, and every script is seeded with
-\texttt{numpy.random.default\_rng}, so the outputs are byte-identical on rerun.
+\paragraph{On ties, and on reproducibility.}
+Ties are not a detail. 28.1\,\% of users have one, so the rule that breaks them
+moves the counts. Random tie-breaking gives Table~\ref{tab:true-top10}; breaking
+ties deterministically on the first category seen in the review file gives
+Restaurant 13{,}339, American restaurant 13{,}003 and Pizza restaurant 10{,}208
+instead. That is up to 5\,\% on the individual counts, and enough to swap the top
+two, which sit 1.2\,\% apart. Every number in this report comes from the random
+rule with seed 0, and every script draws from
+\texttt{numpy.random.default\_rng}, so reruns are byte-identical.
 
-Users also differ a lot in how much data they carry: 63.3\,\% write exactly one
-review, the 99th percentile writes 32, the maximum is 406. This is another reason
-to protect \emph{users} rather than reviews: a heavy reviewer contributing
-hundreds of reports would otherwise accumulate hundreds of times the privacy
-budget of everyone else. Sending one report per user removes the problem instead
-of having to bound it.
+How much each person brings varies by two orders of magnitude: 63.3\,\% write a
+single review, the 99th percentile writes 32, the busiest 406. Protecting users
+rather than reviews is therefore not cosmetic. A heavy reviewer sending hundreds
+of reports would accumulate hundreds of times everybody else's budget; one report
+per user removes the problem instead of bounding it.
 
 %=====================================================================
 \section{Utility}
 %=====================================================================
 
 \paragraph{The computation we want to run.}
-One query, run once: frequency estimation over 1{,}306 candidate strings, that
-is, estimate the number of users whose favourite category is $d$, for every
-candidate $d$, and report the top-10. The server never sees a true answer, so
-this is the interesting case for local DP: the estimation error is per-report and
-cannot be averaged away by a central aggregator.
+One query, run once: frequency estimation over 1{,}306 candidate strings. For
+every candidate $d$, estimate how many users have $d$ as their favourite, then
+report the top-10. Because no true answer ever reaches the server, this is the
+case that local DP makes hard. The error is per-report, and no aggregator can
+average it away.
 
 \paragraph{Metrics.}
-Two numbers per run, both computed against \texttt{true\_counts.json}:
+Every run is summarised by two numbers, both computed against
+\texttt{true\_counts.json}:
 \begin{itemize}
-  \item \textbf{recall@10}: the share of the true top-10 categories that appear in
-        the estimated top-10. This is what the platform would actually consume if
-        it only needs a list of categories.
-  \item \textbf{MAE top-50}: the mean absolute error of the estimated counts over
-        the 50 largest categories. This measures whether the numbers are usable,
-        not only the ordering, and it is restricted to the head because the tail's
-        absolute errors are dominated by noise for every mechanism and would only
-        add a constant.
+  \item \textbf{recall@10}: the share of the true top-10 that appears in the
+        estimated top-10, which is what a platform consumes if it wants a list
+        rather than counts.
+  \item \textbf{MAE top-50}: the mean absolute error over the 50 largest
+        categories, which tests the numbers and not only their order. It is
+        restricted to the head on purpose: in the tail every mechanism's absolute
+        error is dominated by noise, and averaging it in would add a constant
+        that says nothing about the mechanism.
 \end{itemize}
 
 \paragraph{Mechanisms compared.}
 \begin{description}
-  \item[RAPPOR (local)] the mechanism of Section~\ref{sec:rappor}, with fixed
-        $k=128$, $h=2$, $J=32$, $p=0.5$, $q=0.75$; $f$ is derived from
-        $\varepsilon$ and nothing else is tuned.
+  \item[RAPPOR (local)] the mechanism of Section~\ref{sec:rappor}, with
+        $k=128$, $h=2$, $J=32$, $p=0.5$, $q=0.75$ held fixed. The flip
+        probability $f$ follows from $\varepsilon$; nothing else is tuned.
   \item[Central Laplace] a trusted server holds the true histogram and publishes
         $\text{count} + \text{Lap}(2/\varepsilon)$ per category, clipping negative
-        answers to zero (post-processing is free). We use sensitivity 2 rather
-        than 1 so that both mechanisms protect the same thing: replacing a user's
-        value moves two bins by one each.
+        answers to zero, which post-processing allows for free. Sensitivity is 2
+        rather than 1 so that both mechanisms protect the same thing: replacing a
+        user's value moves two bins by one each.
 \end{description}
 
 \paragraph{Experiment grid.}
-The grid is $\varepsilon \in \{0.5, 1, 2, 4, 8\}$ for both mechanisms, with 10
-seeds each and one row per run in \texttt{results.csv}, with columns \texttt{mechanism}, \texttt{eps},
-\texttt{seed}, \texttt{recall10} and \texttt{mae50}, so that the figures never
-re-run anything. The sweep is cheap: the whole grid is a few
-minutes on a laptop. Every mechanism exposes the same signature,
+Both mechanisms run over $\varepsilon \in \{0.5, 1, 2, 4, 8\}$, with 10 seeds
+each and one row per run in \texttt{results.csv}, with columns
+\texttt{mechanism}, \texttt{eps}, \texttt{seed}, \texttt{recall10} and
+\texttt{mae50}, so that the figures never re-run anything. The sweep is a few
+minutes of laptop time. Both implementations expose the same signature,
 \texttt{estimate(values, candidates, eps, rng) -> dict[category, count]}, which is
-what lets the two implementations be swapped without touching the driver.
-Everything is regenerated by three commands, \texttt{python3 data\_prep.py
--{}-raw-dir ..}, \texttt{python3 attack.py} and \texttt{python3 run.py}; no
-number in this report was typed by hand.
+what lets them be swapped without touching the driver. Three commands regenerate
+everything, \texttt{python3 data\_prep.py -{}-raw-dir ..},
+\texttt{python3 attack.py} and \texttt{python3 run.py}; no number in this report
+was typed by hand.
 
 %=====================================================================
 \section{Risks and threats}
@@ -235,24 +229,25 @@ number in this report was typed by hand.
 
 \paragraph{The attack: differencing two releases.}
 The platform publishes the number of users per favourite category every week.
-Bob knows that Alice joined the platform between week 1 and week 2. He subtracts
-the two releases, and the category that grew by exactly one is Alice's favourite.
-No quasi-identifier is used, no name, no join: the attack needs nothing but two
-aggregate answers. This is why $k$-anonymity, the tool of Homework 1, is
-irrelevant here: it constrains what can be learned from the \emph{records} in a
-release, while the leak comes from the \emph{difference between two answers}.
+Bob knows that Alice joined between week 1 and week 2. Subtract one release from
+the other, and the category that grew by exactly one is Alice's favourite. No
+quasi-identifier, no name, no join: two aggregate answers are enough. This is
+precisely what $k$-anonymity, the tool of Homework 1, does not address. It
+constrains what can be learned from the records in a release, while the leak here
+comes from the difference between two answers.
 
-The attack is not a corner case. Alice is identified exactly, not probabilistically,
-and the count she lands in can be arbitrarily small: 78 of our categories have a
-single user, so for those the published value \emph{is} that person's answer.
+Nor is this a corner case. Alice is identified exactly rather than
+probabilistically, and the bin she lands in can be arbitrarily small: 78 of our
+categories hold a single user, so for those the published number \emph{is} that
+person's answer.
 
 \paragraph{Simulation.}
-Week 1 is the true histogram of our 288{,}178 users. Week 2 is the same histogram
-with Alice added, her category drawn from the real distribution, so she is a
-typical user. The attacker guesses $\arg\max(\text{week}_2 - \text{week}_1)$. We
-repeat 1{,}000 times per $\varepsilon$, with each release either exact or
-protected by $\text{Lap}(2/\varepsilon)$, and measure the share of attacks that
-recover Alice's category. Chance level is $1/1{,}199 = 0.08\,\%$.
+Week 1 is the true histogram of the 288{,}178 users. Week 2 adds Alice, her
+category drawn from the real distribution so that she is a typical user. The
+attacker guesses $\arg\max(\text{week}_2 - \text{week}_1)$. We run 1{,}000 attacks
+per $\varepsilon$, with each release either exact or protected by
+$\text{Lap}(2/\varepsilon)$, and count how often Alice's category comes back.
+Chance is $1/1{,}199 = 0.08\,\%$.
 
 \begin{table}[htbp]
   \centering
@@ -289,33 +284,32 @@ recover Alice's category. Chance level is $1/1{,}199 = 0.08\,\%$.
 \end{figure}
 
 \paragraph{Reading Figure~\ref{fig:attack} and Table~\ref{tab:attack}.}
-Without DP the attack is not a risk, it is a certainty: 100\,\% of 1{,}000
-attacks. With Laplace noise it collapses immediately, because detecting a change
-of one unit in one of 1{,}199 bins is genuinely hard: at $\varepsilon = 8$ the
-noise scale is $2/8 = 0.25$ per bin, and the maximum of 1{,}198 noise differences
-is typically several times that. Success is at chance for every
-$\varepsilon \le 2$, 0.4\,\% at $\varepsilon = 4$, 2.9\,\% at $\varepsilon = 8$,
-and only becomes a real threat around $\varepsilon \approx 15$, reaching 71\,\%
-at $\varepsilon = 20$ and 100\,\% at $\varepsilon = 50$.
+Undefended, the attack is not a risk but a certainty: 1{,}000 out of 1{,}000.
+Laplace noise kills it at once, because detecting a move of one unit in one of
+1{,}199 bins is genuinely hard. At $\varepsilon = 8$ the per-bin scale is
+$2/8 = 0.25$, while the largest of 1{,}198 noise differences is typically several
+times that. Success sits at chance for every $\varepsilon \le 2$, reaches
+0.4\,\% at $\varepsilon = 4$ and 2.9\,\% at $\varepsilon = 8$, and only becomes a
+real threat near $\varepsilon \approx 15$: 70.8\,\% at $\varepsilon = 20$,
+100\,\% at $\varepsilon = 50$.
 
 Two consequences shape the rest of the report.
 \begin{itemize}
-  \item \textbf{The risk axis is not free.} The same $\varepsilon$ that makes the
-        attack fail also destroys the utility of the counts, which is exactly what
-        the r-u map of Section~\ref{sec:discussion} shows. Any claim of the form
-        ``we protect the counts'' has to be paid for at the utility end.
-  \item \textbf{Per-release $\varepsilon$ is not a yearly budget.} We attacked with
-        two releases. A platform publishing weekly for a year composes 52 releases
-        (DP1, slides 53--54), so the same attacker only needs
+  \item \textbf{The risk axis is not free.} The $\varepsilon$ that defeats the
+        attack is also the $\varepsilon$ that destroys the counts, which is
+        exactly what the r-u map of Section~\ref{sec:discussion} measures. A claim
+        that the counts are protected is always paid for on the utility side.
+  \item \textbf{Per-release $\varepsilon$ is not a yearly budget.} We attacked
+        with two releases. A platform publishing weekly for a year composes 52 of
+        them (DP1, slides 53--54). The attacker above then needs only
         $\varepsilon \approx 50/52 \approx 1$ per release to reach the same
-        success with the simpler sequential attack. This is why a real deployment
-        must state a budget over a period, not per query.
+        success, and with the simpler sequential attack.
 \end{itemize}
 
-In the rest of the report we use $\varepsilon \in \{0.5, \dots, 8\}$, i.e. the
-range in which the differencing attack is already dead (shaded band of
-Figure~\ref{fig:attack}), and ask the opposite question: how much of the top-10
-survives that level of protection?
+The rest of the report stays in $\varepsilon \in \{0.5, \dots, 8\}$, the range in
+which the differencing attack is already dead (shaded in
+Figure~\ref{fig:attack}), and asks the opposite question: how much of the top-10
+survives that much protection?
 
 %=====================================================================
 \section{DP implementation: RAPPOR}
