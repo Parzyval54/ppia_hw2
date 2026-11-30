@@ -75,6 +75,17 @@ The simulation was cross-checked against a second, independent implementation
 (uniform Alice, fresh generator per eps): 0.008 vs 0.004 at eps = 4, 0.061 vs
 0.061 at 10, 0.735 vs 0.708 at 20.
 
+## Report
+
+`report/main.tex` is the LaTeX report. Sections 1-4 (Setting, Data, Utility,
+Risks) are written; sections 5-7 are red `\todo` placeholders for Person 2
+(RAPPOR) and Person 3 (r-u map, discussion, GenAI/contributions). Nothing marked
+TODO should survive into the submitted PDF.
+
+```bash
+cd report && latexmk -pdf main.tex     # main.pdf is committed, so this is optional
+```
+
 ## Reproducing
 
 ```bash

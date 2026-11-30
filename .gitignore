@@ -4,3 +4,12 @@ raw_data/
 
 __pycache__/
 *.pyc
+
+# LaTeX build artifacts (main.pdf is committed on purpose)
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
