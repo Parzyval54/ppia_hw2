@@ -120,7 +120,12 @@ def main() -> int:
     lows = np.array([float(r["ci_low"]) for r in noisy])
     highs = np.array([float(r["ci_high"]) for r in noisy])
 
-    fig, ax = plt.subplots(figsize=(6.0, 4.0))
+    # Small physical size with large relative fonts: the PDF report includes it at
+    # about 10 cm wide, so the text must be readable without scaling it up.
+    plt.rcParams.update({"font.size": 8.5, "axes.titlesize": 9.5,
+                         "axes.labelsize": 8.5, "xtick.labelsize": 7.5,
+                         "ytick.labelsize": 7.5})
+    fig, ax = plt.subplots(figsize=(4.6, 3.3))
     ax.axvspan(0.5, 8.0, color="#e8eef5", label="ε range used for the RAPPOR sweep")
     ax.errorbar(
         eps_values, means, yerr=[means - lows, highs - means],
@@ -136,9 +141,9 @@ def main() -> int:
     ax.set_title("Differencing attack on weekly favourite-category counts")
     ax.set_ylim(-0.02, 1.08)
     ax.set_xticks(eps_values)
-    ax.set_xticklabels([f"{e:g}" for e in eps_values], fontsize=8)
+    ax.set_xticklabels([f"{e:g}" for e in eps_values], fontsize=7)
     ax.grid(alpha=0.3, which="both")
-    ax.legend(fontsize=7, loc="center left")
+    ax.legend(fontsize=6.5, loc="center left")
     fig.tight_layout()
 
     args.figures_dir.mkdir(parents=True, exist_ok=True)

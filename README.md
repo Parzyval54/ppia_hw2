@@ -82,6 +82,10 @@ Risks) are written; sections 5-7 are red `\todo` placeholders for Person 2
 (RAPPOR) and Person 3 (r-u map, discussion, GenAI/contributions). Nothing marked
 TODO should survive into the submitted PDF.
 
+Target length is 6 pages. Sections 1-4 plus the three floats end at about half of
+page 4, which leaves roughly 2.4 pages for sections 5-7 and the bibliography; the
+per-section budgets are written into each TODO.
+
 ```bash
 cd report && latexmk -pdf main.tex     # main.pdf is committed, so this is optional
 ```
