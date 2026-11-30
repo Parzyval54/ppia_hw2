@@ -16,73 +16,47 @@
 \emergencystretch=1em
 
 % Red placeholders: nothing marked TODO should survive into the submitted PDF.
-% Page budget for the whole report: 6 pages. Sections 1-4 (Person 1) and the
-% three floats end at about half of page 4, which leaves that half plus pages 5
-% and 6: Section 5 about 1.1 pages, Section 6 about 0.9, Section 7 about 0.2, the
-% bibliography about 0.2. Cut text rather than the figure if it
-% overflows.
+% Section titles and character limits follow PPIA HOMEWORK 2.odt; run
+% "python3 limits.py" to check them. Whole-report target: 6 pages, which is
+% tighter than the template maxima (1500+4000+9000+1500 characters of prose
+% plus three floats and the bibliography).
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 
-\title{\textbf{Local Differential Privacy on Vermont Google Reviews}\\[2pt]
-\large RAPPOR for favourite place categories, and what it costs\\
-\normalsize PPIA Homework 2}
-\author{Person 1 \and Person 2 \and Person 3 \todo{real names, student numbers}}
-\date{\today}
+\title{PPIA HOMEWORK 2: Local Differential Privacy on Vermont Google Reviews}
+\author{Group members:\\
+        Person 1, student id -- Person 2, student id -- Person 3, student id\\
+        \todo{real names and student ids}}
+\date{}
 
 \begin{document}
 \maketitle
 
-\begin{abstract}
-\noindent
-Homework 1 released an anonymised \emph{dataset} of Vermont Google reviews,
-protected by $k$-anonymity. This homework releases a \emph{statistic}: how many
-users have each of the 1{,}306 place categories as their favourite kind of place.
-Every one of the 288{,}178 users holds a single private value, the category of
-the place they review most, and the phone --- not the server --- protects it with
-RAPPOR before anything leaves the device. What reaches Google is a vector of
-flipped bits. Published without DP, the counts surrender an individual to a
-two-line differencing attack; published through RAPPOR, they still recover the
-true top-10, at a cost in $\varepsilon$ that we measure against a central-DP
-baseline.
-\end{abstract}
-
 %=====================================================================
-\section{Setting}
+\section{The setting}
 %=====================================================================
 
 Homework 1 asked whether a table of reviews could be published without
-identifying anyone, and answered with $k$-anonymity over quasi-identifiers. That
-guarantee is about a release of records. It assumes the analyst can be trusted
-once the file exists, and it says nothing about repeated releases or about
-aggregate answers. Differential privacy asks a different question, whether an
-answer to a query barely changes when one person's data enters or leaves, and
-that is closer to how a platform consumes review data: it computes statistics,
-it does not hand out rows.
+identifying anyone, and answered with $k$-anonymity. That guarantee is about a
+release of records: it assumes the analyst can be trusted once the file exists,
+and it says nothing about repeated releases or about aggregate answers. Differential privacy asks whether an answer to a query barely
+changes when one person's data enters or leaves --- closer to how a platform
+consumes review data, since it computes statistics and does not hand out rows.
 
-\paragraph{The scenario.}
 Google's local app wants to know which kinds of places Vermonters care about
 most. The input is a per-user attribute, the category of the place a user reviews
 most: a string from a known list of 1{,}306 Google categories, and personal
 enough to summarise what somebody does with their evenings. That string is what
 the user will not hand to Google, so the work moves to the phone --- encode it in
 a Bloom filter, randomise the bits, send nothing else. This is RAPPOR
-\cite{rappor}, the mechanism Chrome shipped for collecting client-side settings.
-We picked it because the course has no code for it (DP3, slide~2). The assignment
-is to build the mechanism, not to call one.
+\cite{rappor}, the mechanism Chrome shipped for collecting client-side settings,
+and we picked it because the course has no code for it (DP3, slide~2).
 
-\paragraph{Why the guarantee is clean.}
-The bound is local, so it holds against the server itself: a subpoena, a leak or
-a curious engineer at Google has nothing to reveal. And each user sends one
-report about one value, which makes protecting one report the same as protecting
-one person, with no contribution bounding and no composition across a user's
-reviews --- the step where a naive per-review DP would quietly fail. What follows
-is the pipeline: one favourite category per user (Section~\ref{sec:data}), a
-differencing attack on two published releases (Section~\ref{sec:risks}), RAPPOR
-itself (Section~\ref{sec:rappor}), and the r-u map against a central baseline
-(Section~\ref{sec:discussion}).
+The bound is local, so it holds against the server itself, and each user sends
+one report about one value: protecting one report is protecting one person, with
+no contribution bounding and no composition across a user's reviews.
 
 %=====================================================================
-\section{Data}
+\section{The data}
 \label{sec:data}
 %=====================================================================
 
@@ -104,12 +78,22 @@ from the users' answers: 1{,}306 distinct categories appear in
 \texttt{meta-Vermont.json}, of which 1{,}199 are somebody's favourite. The other
 107 are answers nobody gave, and they matter --- the server has to rule them out.
 
-\paragraph{The tail is the hard part.}
 Table~\ref{tab:true-top10} is the ground truth, and it is badly skewed. The top
 10 categories cover 29.4\,\% of users, 31 categories cover half of them, and at
 the other end 424 have at most 10 users and 78 have exactly one. Accurate on the
 top-10 can still mean useless in the tail, and resolving the tail exactly would
-mean leaking the people in it. The r-u map makes that tension visible.
+mean leaking the people in it.
+
+Ties are not a detail, since 28.1\,\% of users have one. Random tie-breaking
+gives Table~\ref{tab:true-top10}; breaking ties on the first category seen in the
+review file gives Restaurant 13{,}339, American restaurant 13{,}003 and Pizza
+restaurant 10{,}208 instead --- up to 5\,\% apart, and enough to swap the top two,
+which sit 1.2\,\% apart. Every number here uses the random rule with seed 0 and
+\texttt{numpy.random.default\_rng}, so reruns are byte-identical. Volume varies
+by two orders of magnitude (63.3\,\% write one review, the 99th percentile 32,
+the busiest 406), which is why protecting users rather than reviews is not
+cosmetic: a heavy reviewer's hundreds of reports would otherwise accumulate
+hundreds of times everybody else's budget.
 
 \begin{table}[t]
   \centering
@@ -136,18 +120,6 @@ mean leaking the people in it. The r-u map makes that tension visible.
   \end{tabular}
 \end{table}
 
-\paragraph{On ties, and on reproducibility.}
-Ties are not a detail, since 28.1\,\% of users have one. Random tie-breaking
-gives Table~\ref{tab:true-top10}; breaking ties on the first category seen in the
-review file gives Restaurant 13{,}339, American restaurant 13{,}003 and Pizza
-restaurant 10{,}208 instead --- up to 5\,\% apart, and enough to swap the top two,
-which sit 1.2\,\% apart. Every number here uses the random rule with seed 0 and
-\texttt{numpy.random.default\_rng}, so reruns are byte-identical. Volume varies
-by two orders of magnitude (63.3\,\% write one review, the 99th percentile 32,
-the busiest 406), which is why protecting users rather than reviews is not
-cosmetic: a heavy reviewer's hundreds of reports would otherwise accumulate
-hundreds of times everybody else's budget.
-
 %=====================================================================
 \section{Utility}
 %=====================================================================
@@ -159,23 +131,19 @@ and no aggregator can average it away.
 
 Two numbers per run, both against \texttt{true\_counts.json}. \textbf{recall@10}
 is the share of the true top-10 that appears in the estimated top-10, which is
-what a platform consumes when it wants a list, not counts. \textbf{MAE
-top-50} is the mean absolute error over the 50 largest categories, which tests
-the numbers and not only their order. The tail is excluded on purpose: there
-every mechanism's absolute error is noise-dominated, and averaging it in would
-add a constant that says nothing about the mechanism.
+what a platform consumes when it wants a list, not counts. \textbf{MAE top-50} is
+the mean absolute error over the 50 largest categories, which tests the numbers
+and not only their order; the tail is excluded because there every mechanism's
+error is noise-dominated.
 
-RAPPOR (Section~\ref{sec:rappor}) runs with $k=128$, $h=2$, $J=32$, $p=0.5$,
-$q=0.75$ fixed, $f$ derived from $\varepsilon$ and nothing else tuned. The
-baseline is a central-DP server that trusts itself and publishes
+The baseline is a central-DP server that trusts itself and publishes
 $\text{count} + \text{Lap}(2/\varepsilon)$ per category, clipping negatives to
-zero; sensitivity is 2 rather than 1 so that both mechanisms protect the same
+zero. Sensitivity is 2 rather than 1 so that both mechanisms protect the same
 thing, since replacing a user's value moves two bins by one each. Both run over
-$\varepsilon \in \{0.5, 1, 2, 4, 8\}$ with 10 seeds, one row per run in
-\texttt{results.csv}, and they share one signature,
-\texttt{estimate(values, candidates, eps, rng) -> dict[category, count]}, so they
-swap without touching the driver. Three commands regenerate everything; no number
-in this report was typed by hand.
+$\varepsilon \in \{0.5, 1, 2, 4, 8\}$ with 10 seeds, share one signature,
+\texttt{estimate(values, candidates, eps, rng) -> dict[category, count]}, and
+write one row per run to \texttt{results.csv}, so the figures never re-run
+anything.
 
 %=====================================================================
 \section{Risks and threats}
@@ -193,7 +161,6 @@ exactly, not probabilistically, and the bin she lands in can be arbitrarily
 small: 78 of our categories hold a single user, so for those the published number
 \emph{is} that person's answer.
 
-\paragraph{Simulation.}
 Week 1 is the true histogram of the 288{,}178 users; week 2 adds Alice, her
 category drawn from the real distribution so that she is a typical user. The
 attacker guesses $\arg\max(\text{week}_2 - \text{week}_1)$. We run 1{,}000 attacks
@@ -235,7 +202,6 @@ Chance is $1/1{,}199 = 0.08\,\%$.
   \label{fig:attack}
 \end{figure}
 
-\paragraph{Reading Figure~\ref{fig:attack}.}
 Undefended, the attack is not a risk but a certainty, 1{,}000 out of 1{,}000.
 Laplace noise kills it at once, because detecting a move of one unit among
 1{,}199 bins is genuinely hard: at $\varepsilon = 8$ the per-bin scale is
@@ -247,48 +213,64 @@ $\varepsilon = 50$.
 
 Two consequences follow. The $\varepsilon$ that defeats the attack is the
 $\varepsilon$ that destroys the counts, which is what the r-u map of
-Section~\ref{sec:discussion} measures --- protection is always paid for on the
-utility side. And per-release $\varepsilon$ is not a yearly budget: a platform
-publishing weekly composes 52 releases (DP1, slides 53--54), so the attacker
-above needs only $\varepsilon \approx 50/52 \approx 1$ per release for the same
-success. The rest of the report stays in $\varepsilon \in \{0.5, \dots, 8\}$,
-where the attack is already dead (shaded in Figure~\ref{fig:attack}), and asks
-how much of the top-10 survives that much protection.
+Section~\ref{sec:impl} measures --- protection is always paid for on the utility
+side. And per-release $\varepsilon$ is not a yearly budget: a platform publishing
+weekly composes 52 releases (DP1, slides 53--54), so the attacker above needs only
+$\varepsilon \approx 50/52 \approx 1$ per release for the same success. The rest
+of the report stays in $\varepsilon \in \{0.5, \dots, 8\}$, where the attack is
+already dead (shaded in Figure~\ref{fig:attack}), and asks how much of the top-10
+survives that much protection.
 
 %=====================================================================
-\section{DP implementation: RAPPOR}
-\label{sec:rappor}
+\section{Implementing privacy-preserving solutions}
+\label{sec:impl}
 %=====================================================================
 
-\todo{Person 2, budget about 1.1 pages: client (Bloom filter, permanent RR,
-instantaneous RR), the $\varepsilon \leftrightarrow f$ formula, the server
-de-biasing and the NNLS decoding, and the two sanity tests (no noise must
-reproduce the true counts; averaging over seeds must be unbiased for the big
-categories). Keep $k=128$, $h=2$, $J=32$, $p=0.5$, $q=0.75$ fixed and say that
-nothing was tuned.}
+\todo{Person 2 and Person 3. Template cap 9{,}000 characters (run
+\texttt{python3 limits.py}), but the 6-page budget wants about 3{,}800 of prose
+here: the rest of the page allowance goes to Figure 2 and the top-10 table.
+Part 1, RAPPOR (Person 2): client, i.e.\ Bloom filter, permanent RR and
+instantaneous RR with the $\varepsilon \leftrightarrow f$ formula; server, i.e.\
+de-biasing per cohort and NNLS decoding against the candidate list; the two
+sanity tests, no noise must reproduce the true counts and averaging over seeds
+must be unbiased for the big categories; and the fixed parameters $k=128$,
+$h=2$, $J=32$, $p=0.5$, $q=0.75$, nothing tuned. Part 2, results (Person 3):
+Figure 2, the r-u map with recall@10 and MAE top-50 against $\varepsilon$ on a
+log scale, RAPPOR versus central Laplace, mean $\pm$ std over 10 seeds; and the
+top-10 table at $\varepsilon = 4$ with the true, RAPPOR and central counts.}
 
 %=====================================================================
-\section{Discussion: the utility--privacy map}
+\section{Discussion, conclusion and open challenges}
 \label{sec:discussion}
 %=====================================================================
 
-\todo{Person 3, budget about 0.9 page: Figure 2 (recall@10 and MAE top-50 against
-$\varepsilon$ on a log scale, RAPPOR vs central Laplace, mean $\pm$ std over 10
-seeds), the top-10 table at $\varepsilon = 4$ (true vs RAPPOR vs central), and
-the discussion: local DP lets users avoid trusting Google, but at 288k users it
-costs a lot of accuracy, which is why Google and Apple deploy it with millions of
-users, and why RAPPOR needs a known candidate list (Apple's sequence fragment
-puzzle is the way around that; we only mention it).}
+\todo{Person 3. Template cap 1{,}500 characters, budget about 1{,}100. The
+points to make: local DP
+lets users avoid trusting Google, but at 288k users it costs a lot of accuracy,
+which is why Google and Apple deploy it with millions of users; RAPPOR needs a
+known candidate list, and Apple's sequence fragment puzzle is the way around
+that, which we only mention; the $\varepsilon$ we would choose in practice and
+why; and what we would do next, for instance the tail, where every mechanism
+fails first, or a second local mechanism on the same r-u map.}
 
 %=====================================================================
-\section{GenAI disclosure and contributions}
+\section{GenAI disclosure}
 %=====================================================================
 
-\todo{Person 3, budget about 0.2 page: who did what (data + attack, RAPPOR,
-baseline + experiments), and the GenAI disclosure required by the course.
-Suggested wording to check and complete: an AI assistant was used for drafting
-code and text; every number in the report was produced by the committed scripts,
-and the results were re-run and verified by the group.}
+\todo{Person 3, about 300 characters. The disclosure required by the course.
+Suggested wording to check and complete: an AI assistant was used for drafting code and text; every number
+in the report was produced by the committed scripts, and the results were re-run
+and verified by the group.}
+
+%=====================================================================
+\section{Group members contribution}
+%=====================================================================
+
+\todo{Person 3, about 300 characters. Name1 Surname1: data preparation and the
+differencing attack
+(Sections~1, 2, 4). Name2 Surname2: RAPPOR client and server. Name3 Surname3:
+central baseline, sweep, r-u map, slides. Correct the split to what actually
+happened.}
 
 %=====================================================================
 \begin{thebibliography}{9}

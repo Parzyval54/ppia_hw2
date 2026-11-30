@@ -77,16 +77,37 @@ The simulation was cross-checked against a second, independent implementation
 
 ## Report
 
-`report/main.tex` is the LaTeX report. Sections 1-4 (Setting, Data, Utility,
-Risks) are written; sections 5-7 are red `\todo` placeholders for Person 2
-(RAPPOR) and Person 3 (r-u map, discussion, GenAI/contributions). Nothing marked
-TODO should survive into the submitted PDF.
+`report/main.tex` follows the course template `PPIA HOMEWORK 2.odt`: same eight
+section titles, same order, same character caps. `report/limits.py` checks the
+caps by parsing the .tex, so the claim is verifiable rather than asserted:
 
-Target length is 6 pages. Sections 1-4 plus the three floats end at about half of
-page 4, which leaves roughly 2.4 pages for sections 5-7 and the bibliography; the
-per-section budgets are written into each TODO.
+```
+section                                        chars  limit  status
+The setting                                     1492   1500  ok (8 left)
+The data                                        2309   4000  ok (1691 left)
+Utility                                         1290      -  free
+Risks and threats                               2192      -  free
+Implementing privacy-preserving solutions        141   9000  ok (8859 left)  + todo
+Discussion, conclusion and open challenges       141   1500  ok (1359 left)  + todo
+GenAI disclosure                                 141      -  free  + todo
+Group members contribution                       141      -  free  + todo
+```
+
+Sections 1-4 are written (Person 1); sections 5-8 are red `\todo` placeholders
+for Person 2 (RAPPOR) and Person 3 (results, r-u map, discussion, disclosure,
+contributions). Nothing marked TODO should survive into the submitted PDF. Floats
+and `\todo` text are excluded from the counts, since neither is prose.
+
+The template maxima are generous: 1,500 + 4,000 + 9,000 + 1,500 characters of
+prose plus three floats runs well past six pages, so the binding constraint is
+the page target, not the caps. Sections 1-4 and the three floats end near the top
+of page 4. At about 2,550 characters per page, the 2.85 pages left hold roughly
+7,100 characters, of which Figure 2 and the top-10 table take about 1,300: that
+is Section 5 about 3,800, Section 6 about 1,100, Sections 7-8 about 600, and a
+quarter page of bibliography. Those budgets are written into each TODO.
 
 ```bash
+cd report && python3 limits.py         # character counts against the caps
 cd report && latexmk -pdf main.tex     # main.pdf is committed, so this is optional
 ```
 
