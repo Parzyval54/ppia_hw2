@@ -1,0 +1,6 @@
+# raw Google-Local dumps (large, not committed)
+raw_data/
+*.json.gz
+
+__pycache__/
+*.pyc
