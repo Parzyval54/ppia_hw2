@@ -234,7 +234,7 @@ survives that much protection.
 \label{sec:impl}
 %=====================================================================
 
-\subsection{RAPPOR client.} 
+\subsection{RAPPOR client} 
 Each phone sends one report built in three steps
 \cite{rappor}. It hashes its category into a $k=128$-bit Bloom filter with
 $h=2$ hash functions that depend on its cohort, one of $J=32$ drawn at install
@@ -245,7 +245,7 @@ to 0 with probability $f/2$, and keeps it otherwise. The
 permanent bit is 1 and $p=0.5$ where it is 0. The server sees the cohort and 128
 bits. No parameter was tuned.
 
-\subsection{Privacy budget.} 
+\subsection{Privacy budget} 
 A category sets at most $h$ bits, so replacing a
 user's value changes at most $2h$, and the permanent response is
 $\varepsilon$-LDP for
@@ -271,7 +271,7 @@ the probabilities that a 0 or a 1 bit is sent as 1, its exact cost is
 0.13, 0.27, 0.52, 0.99, 1.65 over our grid and never above $2\ln 3$ with these
 $p$, $q$. At equal $\varepsilon$, RAPPOR is the more private mechanism.
 
-\subsection{RAPPOR server.} 
+\subsection{RAPPOR server} 
 Per cohort $j$ and bit $i$ the server counts the
 reports with the bit set, $c_{ij}$, and de-biases them,
 \begin{equation}
@@ -284,7 +284,7 @@ Non-negative least squares (NNLS) of the
 counts, assuming each category is spread over the cohorts in proportion to
 their size, which random cohorts satisfy only on average.
 
-\subsection{Sanity checks.} Without noise ($f=0$, $p=0$, $q=1$) de-biasing returns the true bit counts exactly, the
+\subsection{Sanity checks} Without noise ($f=0$, $p=0$, $q=1$) de-biasing returns the true bit counts exactly, the
 decoder inverts its own model to $10^{-10}$ users, and the top-10 comes back in
 order within 1.1\,\%, the residual being the cohort assumption. With noise, the
 mean over seeds exposes the price of NNLS: at $\varepsilon=4$ it is 16\,\% low
