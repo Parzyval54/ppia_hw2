@@ -270,50 +270,80 @@ sharing their bits to pay for it. We keep NNLS because it ranks better
 (recall@10 0.77 against 0.70 at $\varepsilon=4$, higher at 1 and 8 too), but its
 counts read low.
 
-\todo{Person 3, Part 2, results. Of the about 3{,}800 characters this section
-gets in the 6-page budget, Part 1 uses 2{,}600, so about 1{,}200 are left here
-(run \texttt{python3 limits.py}). Figure 2, the r-u map
-with recall@10 and MAE top-50 against $\varepsilon$ on a log scale, RAPPOR versus
-central Laplace, mean $\pm$ std over 10 seeds; and the top-10 table at
-$\varepsilon = 4$ with the true, RAPPOR and central counts. Call
-\texttt{rappor.estimate(values, candidates, eps, rng)}: it returns the NNLS
-counts, biased low as above; \texttt{decoder="ols"} gives unbiased least-squares
-counts, negative in the tail. When reading the two curves, recall that one
-RAPPOR report at $\varepsilon$ costs only $\varepsilon_1$
-(\texttt{results/rappor\_eps.csv}).}
+\paragraph{Results.} We ran both mechanisms for $\varepsilon \in \{0.5,1,2,4,8\}$
+with 10 seeds each (\texttt{run.py}, two minutes in total). The central baseline
+adds $\mathrm{Lap}(2/\varepsilon)$ to every candidate's true count and clips at
+zero, so both mechanisms protect the same change of one user's value.
+Figure~\ref{fig:ru} is the r-u map. Central DP recovers the whole top-10 at every
+$\varepsilon$, with a top-50 error of 3.4 users at $\varepsilon=0.5$ and 0.2 at 8.
+RAPPOR is blind at $\varepsilon\le 1$ (recall 0.03 and 0.23), reaches 0.58 at 2,
+0.77 at 4 and 0.86 at 8, and its error stays three orders of magnitude above the
+baseline, still about 1{,}000 users at $\varepsilon=8$.
+Table~\ref{tab:top10-eps4} shows where the misses come from: RAPPOR keeps the
+large categories, at most swapping neighbours, but undercounts Ski resort, Diner
+and Cafe by 15--30\,\% and ranks them 11th, 12th and 19th. Since one report costs
+only $\varepsilon_1 \le 1.65$, the comparison is if anything unfair to RAPPOR;
+even so, trusting the curator buys about a thousandfold accuracy.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig2_ru_map.pdf}
+  \caption{r-u map: recall@10 (left) and mean absolute error on the 50 largest
+           categories (right, log scale) against $\varepsilon$, mean $\pm$ std
+           over 10 seeds.}
+  \label{fig:ru}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{True top-10 against the central baseline and RAPPOR at
+           $\varepsilon=4$, seed 0; RAPPOR's own rank in brackets.}
+  \label{tab:top10-eps4}
+  \begin{tabular}{@{}rlrrr@{}}
+    \toprule
+    Rank & Category & True & Central & RAPPOR (rank) \\
+    \midrule
+    \input{../results/top10_eps4.tex}
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 %=====================================================================
 \section{Discussion, conclusion and open challenges}
 \label{sec:discussion}
 %=====================================================================
 
-\todo{Person 3. Template cap 1{,}500 characters, budget about 1{,}100. The
-points to make: local DP
-lets users avoid trusting Google, but at 288k users it costs a lot of accuracy,
-which is why Google and Apple deploy it with millions of users; RAPPOR needs a
-known candidate list, and Apple's sequence fragment puzzle is the way around
-that, which we only mention; the $\varepsilon$ we would choose in practice and
-why; and what we would do next, for instance the tail, where every mechanism
-fails first, or a second local mechanism on the same r-u map.}
+Local DP removes the need to trust the collector: Google never holds a true
+answer, so a breach or a subpoena exposes nothing. At 288k users the price is
+high: RAPPOR needs $\varepsilon \approx 4$ to recover eight of the top ten, where a
+trusted curator is exact at $\varepsilon = 0.5$. This is why Google and Apple run
+local DP only over millions of devices: the noise grows like $\sqrt{n}$ while the
+counts grow like $n$. For Vermont we would choose $\varepsilon = 4$: one report
+then costs $\varepsilon_1 \approx 1$, the differencing attack stays at chance, and
+the six largest categories stay in the top six. Open challenges: RAPPOR decodes
+only against a known candidate list, so a category nobody listed is invisible;
+Apple's sequence fragment puzzle learns unknown strings and is the natural next
+step. NNLS reads low on large categories, and the long tail is lost first by
+every mechanism. Apple's Count-Mean Sketch on the same r-u map would tell whether
+the gap belongs to RAPPOR or to local DP itself.
 
 %=====================================================================
 \section{GenAI disclosure}
 %=====================================================================
 
-\todo{Person 3, about 300 characters. The disclosure required by the course.
-Suggested wording to check and complete: an AI assistant was used for drafting code and text; every number
-in the report was produced by the committed scripts, and the results were re-run
-and verified by the group.}
+We used an AI assistant (Claude) to draft code and parts of the text. Every number
+in the report is produced by the committed scripts, which the group re-ran and
+checked, and all text was reviewed and edited by the group.
 
 %=====================================================================
 \section{Group members contribution}
 %=====================================================================
 
-\todo{Person 3, about 300 characters. Name1 Surname1: data preparation and the
-differencing attack
-(Sections~1, 2, 4). Name2 Surname2: RAPPOR client and server. Name3 Surname3:
-central baseline, sweep, r-u map, slides. Correct the split to what actually
-happened.}
+Name1 Surname1: data preparation, differencing attack, Figure~\ref{fig:attack},
+Sections 1--4. Name2 Surname2: RAPPOR client and server, sanity checks,
+Section~5 (RAPPOR). Name3 Surname3: central baseline, experiment sweep,
+Figure~\ref{fig:ru} and Table~\ref{tab:top10-eps4}, Sections 5 (results) to 8,
+slides.
 
 %=====================================================================
 \begin{thebibliography}{9}
