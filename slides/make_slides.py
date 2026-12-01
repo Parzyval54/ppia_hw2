@@ -113,7 +113,7 @@ bullets(s, [
 ], x=9.4, y=1.6, w=3.6, size=16)
 
 rows = [[c.strip() for c in line.rstrip("\\ \n").split("&")]
-        for line in (ROOT / "results" / "top10_eps4.tex").read_text(encoding="utf-8").splitlines() if line.strip()]
+        for line in (ROOT / "results" / "top10_eps4.tex").read_text(encoding="utf-8").splitlines() if "&" in line]
 s = slide("Results: top-10 at ε = 4", (
     "One concrete run at epsilon 4. Central is off by at most two users. RAPPOR gets the big "
     "categories, sometimes swapping neighbours, but undercounts Ski resort, Diner and Cafe by 15 to 30 "

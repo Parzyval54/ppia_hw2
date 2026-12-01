@@ -53,6 +53,7 @@ def top10_table(eps=4.0, seed=0):
     lines = []
     for i, c in enumerate(top(true, 10), 1):
         lines.append(f"{i} & {c} & {true[c]:,} & {est_c[c]:,.0f} & {est_r[c]:,.0f} ({rank_r[c]}) \\\\")
+    lines.append("\\bottomrule")
     Path("results/top10_eps4.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
 

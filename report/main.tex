@@ -136,9 +136,13 @@ the mean absolute error over the 50 largest categories, which tests the numbers
 and not only their order; the tail is excluded because there every mechanism's
 error is noise-dominated.
 
-The baseline is a central-DP server that trusts itself and publishes
-$\text{count} + \text{Lap}(2/\varepsilon)$ per category, clipping negatives to
-zero. Sensitivity is 2 rather than 1 so that both mechanisms protect the same
+The baseline is a central-DP server that trusts itself and publishes, for each
+category $d$ with $n_d$ users,
+\begin{equation}
+  \tilde{n}_d = \max\bigl(0,\; n_d + \text{Lap}(2/\varepsilon)\bigr).
+  \label{eq:laplace}
+\end{equation}
+Sensitivity is 2 rather than 1 so that both mechanisms protect the same
 thing, since replacing a user's value moves two bins by one each. Both run over
 $\varepsilon \in \{0.5, 1, 2, 4, 8\}$ with 10 seeds, share one signature,
 \texttt{estimate(values, candidates, eps, rng) -> dict[category, count]}, and
@@ -163,8 +167,12 @@ small: 78 of our categories hold a single user, so for those the published numbe
 
 Week 1 is the true histogram of the 288{,}178 users; week 2 adds Alice, her
 category drawn from the real distribution so that she is a typical user. The
-attacker guesses $\arg\max(\text{week}_2 - \text{week}_1)$. We run 1{,}000 attacks
-per $\varepsilon$, with each release either exact or protected by
+attacker guesses
+\begin{equation}
+  \hat{d} = \arg\max_{d}\,\bigl(\text{week}_2[d] - \text{week}_1[d]\bigr).
+  \label{eq:attack}
+\end{equation}
+We run 1{,}000 attacks per $\varepsilon$, with each release either exact or protected by
 $\text{Lap}(2/\varepsilon)$, and count how often Alice's category comes back.
 Chance is $1/1{,}199 = 0.08\,\%$.
 
@@ -226,38 +234,57 @@ survives that much protection.
 \label{sec:impl}
 %=====================================================================
 
-\paragraph{RAPPOR client.} Each phone sends one report built in three steps
+\subsection{RAPPOR client} 
+Each phone sends one report built in three steps
 \cite{rappor}. It hashes its category into a $k=128$-bit Bloom filter with
 $h=2$ hash functions that depend on its cohort, one of $J=32$ drawn at install
 time, so categories colliding in one cohort are told apart by the others. The
 \emph{permanent} randomized response sets each bit to 1 with probability $f/2$,
-to 0 with probability $f/2$, and keeps it otherwise --- the randomized response
-of the course (Macrodata/Microdata, slide~77) applied bit by bit. The
+to 0 with probability $f/2$, and keeps it otherwise. The
 \emph{instantaneous} response then sends a 1 with probability $q=0.75$ where the
 permanent bit is 1 and $p=0.5$ where it is 0. The server sees the cohort and 128
 bits. No parameter was tuned.
 
-\paragraph{Privacy budget.} A category sets at most $h$ bits, so replacing a
+\subsection{Privacy budget} 
+A category sets at most $h$ bits, so replacing a
 user's value changes at most $2h$, and the permanent response is
-$\varepsilon$-LDP for $\varepsilon = 2h\ln\frac{1-f/2}{f/2}$, i.e.\
-$f = 2/(1+e^{\varepsilon/2h})$: 0.94 at $\varepsilon=0.5$, 0.54 at 4, 0.24 at 8.
-Like the Laplace baseline it protects replacing one user's value, and since the
-instantaneous step is post-processing it holds however often a phone reports.
-One report costs less, $\varepsilon_1 = h\ln\frac{q^*(1-p^*)}{p^*(1-q^*)}$ with
-$p^*$, $q^*$ the probabilities that a 0 or a 1 bit is sent as 1: 0.13, 0.27,
-0.52, 0.99, 1.65 over our grid, never above $2\ln 3$ with these $p$, $q$. At
-equal $\varepsilon$, RAPPOR is the more private mechanism.
+$\varepsilon$-LDP for
+\begin{equation}
+  \varepsilon = 2h\ln\frac{1-f/2}{f/2}
+  \qquad\Longleftrightarrow\qquad
+  f = \frac{2}{1+e^{\varepsilon/2h}},
+  \label{eq:f}
+\end{equation}
+which gives $f = 0.94$ at $\varepsilon=0.5$, 0.54 at 4, 0.24 at 8. Like the
+Laplace baseline \eqref{eq:laplace} it protects replacing one user's value, and
+since the instantaneous step is post-processing it holds however often a phone
+reports. One report costs less. With
+\begin{equation}
+  p^* = p + \frac{f}{2}(q-p), \qquad q^* = q - \frac{f}{2}(q-p)
+  \label{eq:pq}
+\end{equation}
+the probabilities that a 0 or a 1 bit is sent as 1, its exact cost is
+\begin{equation}
+  \varepsilon_1 = h\ln\frac{q^*(1-p^*)}{p^*(1-q^*)},
+  \label{eq:eps1}
+\end{equation}
+0.13, 0.27, 0.52, 0.99, 1.65 over our grid and never above $2\ln 3$ with these
+$p$, $q$. At equal $\varepsilon$, RAPPOR is the more private mechanism.
 
-\paragraph{RAPPOR server.} Per cohort $j$ and bit $i$ the server counts the
-reports with the bit set, $c_{ij}$, and de-biases them:
-$t_{ij} = (c_{ij} - p^* n_j)/\bigl((1-f)(q-p)\bigr)$ estimates how many of the
-cohort's $n_j$ users have bit $i$ set. Non-negative least squares (NNLS) of the
+\subsection{RAPPOR server} 
+Per cohort $j$ and bit $i$ the server counts the
+reports with the bit set, $c_{ij}$, and de-biases them,
+\begin{equation}
+  t_{ij} = \frac{c_{ij} - p^* n_j}{(1-f)(q-p)},
+  \label{eq:debias}
+\end{equation}
+which estimates how many of the cohort's $n_j$ users have bit $i$ set.
+Non-negative least squares (NNLS) of the
 4{,}096 values $t_{ij}$ on the Bloom filters of the 1{,}306 candidates gives the
 counts, assuming each category is spread over the cohorts in proportion to
 their size, which random cohorts satisfy only on average.
 
-\paragraph{Sanity checks.} Without noise ($f=0$, $p=0$, $q=1$;
-\texttt{test\_rappor.py}) de-biasing returns the true bit counts exactly, the
+\subsection{Sanity checks} Without noise ($f=0$, $p=0$, $q=1$) de-biasing returns the true bit counts exactly, the
 decoder inverts its own model to $10^{-10}$ users, and the top-10 comes back in
 order within 1.1\,\%, the residual being the cohort assumption. With noise, the
 mean over seeds exposes the price of NNLS: at $\varepsilon=4$ it is 16\,\% low
@@ -270,7 +297,7 @@ sharing their bits to pay for it. We keep NNLS because it ranks better
 (recall@10 0.77 against 0.70 at $\varepsilon=4$, higher at 1 and 8 too), but its
 counts read low.
 
-\paragraph{Results.} We ran both mechanisms for $\varepsilon \in \{0.5,1,2,4,8\}$
+\subsection{Results} We ran both mechanisms for $\varepsilon \in \{0.5,1,2,4,8\}$
 with 10 seeds each (\texttt{run.py}, two minutes in total). The central baseline
 adds $\mathrm{Lap}(2/\varepsilon)$ to every candidate's true count and clips at
 zero, so both mechanisms protect the same change of one user's value.
@@ -282,7 +309,7 @@ baseline, still about 1{,}000 users at $\varepsilon=8$.
 Table~\ref{tab:top10-eps4} shows where the misses come from: RAPPOR keeps the
 large categories, at most swapping neighbours, but undercounts Ski resort, Diner
 and Cafe by 15--30\,\% and ranks them 11th, 12th and 19th. Since one report costs
-only $\varepsilon_1 \le 1.65$, the comparison is if anything unfair to RAPPOR;
+only $\varepsilon_1 \le 1.65$ (Eq.~\eqref{eq:eps1}), the comparison is if anything unfair to RAPPOR;
 even so, trusting the curator buys about a thousandfold accuracy.
 
 \begin{figure}[t]
@@ -304,7 +331,6 @@ even so, trusting the curator buys about a thousandfold accuracy.
     Rank & Category & True & Central & RAPPOR (rank) \\
     \midrule
     \input{../results/top10_eps4.tex}
-    \bottomrule
   \end{tabular}
 \end{table}
 

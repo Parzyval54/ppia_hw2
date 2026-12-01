@@ -41,6 +41,8 @@ LIMITS = {
 def strip_latex(chunk: str) -> tuple[str, str]:
     """Return (running text, todo text) for one section body."""
     chunk = re.sub(r"\\begin\{(table|figure)\}.*?\\end\{\1\}", " ", chunk, flags=re.S)
+    # displayed equations count like inline math; only the environment names go
+    chunk = re.sub(r"\\(begin|end)\{[^}]*\}", " ", chunk)
 
     todos: list[str] = []
 
