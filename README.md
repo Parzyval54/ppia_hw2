@@ -12,6 +12,7 @@ top-10 categories as a function of epsilon.
 | `data_prep.py` | Person 1 | raw dumps -> `favourites.csv`, `candidates.json`, `true_counts.json` |
 | `attack.py` | Person 1 | differencing attack on weekly counts, Figure 1 |
 | `rappor.py` | Person 2 | RAPPOR client + server |
+| `test_rappor.py` | Person 2 | sanity checks of `rappor.py` -> `results/rappor_*` |
 | `central.py` | Person 3 | central-DP baseline (Laplace on the true histogram) |
 | `run.py` | Person 3 | epsilon/seed sweep -> `results.csv`, Figure 2, top-10 table |
 
@@ -75,6 +76,54 @@ The simulation was cross-checked against a second, independent implementation
 (uniform Alice, fresh generator per eps): 0.008 vs 0.004 at eps = 4, 0.061 vs
 0.061 at 10, 0.735 vs 0.708 at 20.
 
+## RAPPOR (`rappor.py`)
+
+```python
+from pathlib import Path
+import numpy as np, rappor
+values, candidates, true_counts = rappor.load_data(Path("data"))
+est = rappor.estimate(values, candidates, eps=4.0, rng=np.random.default_rng(0))
+```
+
+Client: each user hashes their category into a 128-bit Bloom filter (h = 2
+SHA-256-based hash functions, one set per cohort, J = 32 cohorts drawn
+uniformly), applies the permanent randomized response with
+`f = 2 / (1 + exp(eps / 2h))`, then the instantaneous one with p = 0.5,
+q = 0.75. Server: per-cohort bit sums, de-biased, then NNLS against the Bloom
+filters of the 1,306 candidates. Parameters fixed, nothing tuned. One run takes
+about 4.5 s; `python3 rappor.py --eps 4` prints it against the truth.
+
+`f` is calibrated on RAPPOR's eps_infinity (the bound that survives any number
+of reports). Our users send one report, whose exact cost eps_1 is lower and
+capped at 2 ln 3 = 2.2 by p and q:
+
+| eps | 0.5 | 1 | 2 | 4 | 8 |
+| --- | --- | --- | --- | --- | --- |
+| f | 0.938 | 0.876 | 0.755 | 0.538 | 0.238 |
+| eps_1 (one report) | 0.13 | 0.27 | 0.52 | 0.99 | 1.65 |
+
+`python3 test_rappor.py` (about 2.5 min) runs the sanity checks and writes
+`results/rappor_eps.csv` and `results/rappor_checks.json`:
+
+- **0, formulas**: eps <-> f round trip, and the client's empirical flip rates
+  match the p*, q* the server de-biases with.
+- **1, no noise** (f = 0, p = 0, q = 1): de-biased bit counts equal the true
+  Bloom bit counts exactly; the decoder inverts its own model to 4e-11 users;
+  end to end the top-10 comes back in order, every count within 1.1 %. The
+  residual (top-50 median 1.1 %) is the decoder's assumption that each
+  category is spread over the cohorts in proportion to their size.
+- **2, unbiasedness** (20 seeds at eps = 4): raw least squares on the same
+  reports is unbiased (max |t| 2.40, Bonferroni threshold 3.17). **NNLS is not**:
+  -16 % on the top-10 at eps = 4 (-2 % Hotel to -30 % Diner), -44 % at eps = 1,
+  -8 % at eps = 8 (10 seeds each, `--eps 1 --seeds 10`). Non-negativity keeps
+  the positive noise of the ~1,000 small candidates (NNLS counts sum to 371k for
+  288k users) and the big categories sharing their bits pay for it.
+
+NNLS stays the default because it ranks better: recall@10 0.23 / 0.77 / 0.86
+against 0.13 / 0.70 / 0.81 for least squares at eps = 1 / 4 / 8. If the top-10
+table wants unbiased counts, `estimate(..., decoder="ols")` gives least squares
+(negative in the tail; clip at 0 like the central baseline if needed).
+
 ## Report
 
 `report/main.tex` follows the course template `PPIA HOMEWORK 2.odt`: same eight
@@ -87,15 +136,15 @@ The setting                                     1492   1500  ok (8 left)
 The data                                        2309   4000  ok (1691 left)
 Utility                                         1290      -  free
 Risks and threats                               2192      -  free
-Implementing privacy-preserving solutions        141   9000  ok (8859 left)  + todo
+Implementing privacy-preserving solutions       2742   9000  ok (6258 left)  + todo
 Discussion, conclusion and open challenges       141   1500  ok (1359 left)  + todo
 GenAI disclosure                                 141      -  free  + todo
 Group members contribution                       141      -  free  + todo
 ```
 
-Sections 1-4 are written (Person 1); sections 5-8 are red `\todo` placeholders
-for Person 2 (RAPPOR) and Person 3 (results, r-u map, discussion, disclosure,
-contributions). Nothing marked TODO should survive into the submitted PDF. Floats
+Sections 1-4 are written (Person 1), and Section 5 part 1, RAPPOR (Person 2);
+the rest of Section 5 and sections 6-8 are red `\todo` placeholders for Person 3
+(results, r-u map, discussion, disclosure, contributions). Nothing marked TODO should survive into the submitted PDF. Floats
 and `\todo` text are excluded from the counts, since neither is prose.
 
 The template maxima are generous: 1,500 + 4,000 + 9,000 + 1,500 characters of
@@ -116,6 +165,8 @@ cd report && latexmk -pdf main.tex     # main.pdf is committed, so this is optio
 ```bash
 python3 data_prep.py --raw-dir ../   # ~7 s, writes data/
 python3 attack.py                    # writes figures/fig1_attack.* + results/attack.csv
+python3 test_rappor.py               # ~2.5 min, writes results/rappor_eps.csv + rappor_checks.json
+python3 test_rappor.py --only 2 --eps 1 --seeds 10   # NNLS bias at eps = 1 (and 8)
 ```
 
 Requires numpy, scipy and matplotlib. Everything is seeded with

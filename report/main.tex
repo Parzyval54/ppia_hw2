@@ -226,18 +226,61 @@ survives that much protection.
 \label{sec:impl}
 %=====================================================================
 
-\todo{Person 2 and Person 3. Template cap 9{,}000 characters (run
-\texttt{python3 limits.py}), but the 6-page budget wants about 3{,}800 of prose
-here: the rest of the page allowance goes to Figure 2 and the top-10 table.
-Part 1, RAPPOR (Person 2): client, i.e.\ Bloom filter, permanent RR and
-instantaneous RR with the $\varepsilon \leftrightarrow f$ formula; server, i.e.\
-de-biasing per cohort and NNLS decoding against the candidate list; the two
-sanity tests, no noise must reproduce the true counts and averaging over seeds
-must be unbiased for the big categories; and the fixed parameters $k=128$,
-$h=2$, $J=32$, $p=0.5$, $q=0.75$, nothing tuned. Part 2, results (Person 3):
-Figure 2, the r-u map with recall@10 and MAE top-50 against $\varepsilon$ on a
-log scale, RAPPOR versus central Laplace, mean $\pm$ std over 10 seeds; and the
-top-10 table at $\varepsilon = 4$ with the true, RAPPOR and central counts.}
+\paragraph{RAPPOR client.} Each phone sends one report built in three steps
+\cite{rappor}. It hashes its category into a $k=128$-bit Bloom filter with
+$h=2$ hash functions that depend on its cohort, one of $J=32$ drawn at install
+time, so categories colliding in one cohort are told apart by the others. The
+\emph{permanent} randomized response sets each bit to 1 with probability $f/2$,
+to 0 with probability $f/2$, and keeps it otherwise --- the randomized response
+of the course (Macrodata/Microdata, slide~77) applied bit by bit. The
+\emph{instantaneous} response then sends a 1 with probability $q=0.75$ where the
+permanent bit is 1 and $p=0.5$ where it is 0. The server sees the cohort and 128
+bits. No parameter was tuned.
+
+\paragraph{Privacy budget.} A category sets at most $h$ bits, so replacing a
+user's value changes at most $2h$, and the permanent response is
+$\varepsilon$-LDP for $\varepsilon = 2h\ln\frac{1-f/2}{f/2}$, i.e.\
+$f = 2/(1+e^{\varepsilon/2h})$: 0.94 at $\varepsilon=0.5$, 0.54 at 4, 0.24 at 8.
+Like the Laplace baseline it protects replacing one user's value, and since the
+instantaneous step is post-processing it holds however often a phone reports.
+One report costs less, $\varepsilon_1 = h\ln\frac{q^*(1-p^*)}{p^*(1-q^*)}$ with
+$p^*$, $q^*$ the probabilities that a 0 or a 1 bit is sent as 1: 0.13, 0.27,
+0.52, 0.99, 1.65 over our grid, never above $2\ln 3$ with these $p$, $q$. At
+equal $\varepsilon$, RAPPOR is the more private mechanism.
+
+\paragraph{RAPPOR server.} Per cohort $j$ and bit $i$ the server counts the
+reports with the bit set, $c_{ij}$, and de-biases them:
+$t_{ij} = (c_{ij} - p^* n_j)/\bigl((1-f)(q-p)\bigr)$ estimates how many of the
+cohort's $n_j$ users have bit $i$ set. Non-negative least squares (NNLS) of the
+4{,}096 values $t_{ij}$ on the Bloom filters of the 1{,}306 candidates gives the
+counts, assuming each category is spread over the cohorts in proportion to
+their size, which random cohorts satisfy only on average.
+
+\paragraph{Sanity checks.} Without noise ($f=0$, $p=0$, $q=1$;
+\texttt{test\_rappor.py}) de-biasing returns the true bit counts exactly, the
+decoder inverts its own model to $10^{-10}$ users, and the top-10 comes back in
+order within 1.1\,\%, the residual being the cohort assumption. With noise, the
+mean over seeds exposes the price of NNLS: at $\varepsilon=4$ it is 16\,\% low
+on the top-10 (from $-2\,\%$ on Hotel to $-30\,\%$ on Diner), 44\,\% at
+$\varepsilon=1$, 8\,\% at 8. Least squares on the same reports is unbiased (all
+top-10 within 2.4 standard errors), so the constraint is the cause: it keeps the
+positive noise of about a thousand small candidates and not the negative ---
+NNLS counts sum to 371{,}000 for 288{,}178 users --- and lowers the categories
+sharing their bits to pay for it. We keep NNLS because it ranks better
+(recall@10 0.77 against 0.70 at $\varepsilon=4$, higher at 1 and 8 too), but its
+counts read low.
+
+\todo{Person 3, Part 2, results. Of the about 3{,}800 characters this section
+gets in the 6-page budget, Part 1 uses 2{,}600, so about 1{,}200 are left here
+(run \texttt{python3 limits.py}). Figure 2, the r-u map
+with recall@10 and MAE top-50 against $\varepsilon$ on a log scale, RAPPOR versus
+central Laplace, mean $\pm$ std over 10 seeds; and the top-10 table at
+$\varepsilon = 4$ with the true, RAPPOR and central counts. Call
+\texttt{rappor.estimate(values, candidates, eps, rng)}: it returns the NNLS
+counts, biased low as above; \texttt{decoder="ols"} gives unbiased least-squares
+counts, negative in the tail. When reading the two curves, recall that one
+RAPPOR report at $\varepsilon$ costs only $\varepsilon_1$
+(\texttt{results/rappor\_eps.csv}).}
 
 %=====================================================================
 \section{Discussion, conclusion and open challenges}
