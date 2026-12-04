@@ -24,8 +24,7 @@
 
 \title{PPIA HOMEWORK 2: Local Differential Privacy on Vermont Google Reviews}
 \author{Group members:\\
-        Person 1, student id -- Person 2, student id -- Person 3, student id\\
-        \todo{real names and student ids}}
+        Ivan Radovanovic, 2223575 -- Laszlo Kosa, 2183964 -- Maxime Henry, 2210555}
 \date{}
 
 \begin{document}
@@ -334,6 +333,24 @@ even so, trusting the curator buys about a thousandfold accuracy.
   \end{tabular}
 \end{table}
 
+\subsection{Scaling the population} To check that the gap is a matter of size,
+we replicated the Vermont users 2 to 16 times (up to 4.6 million), each copy
+reporting with fresh noise, and reran both mechanisms at $\varepsilon = 1$ and 4
+over 5 seeds (\texttt{scale.py}, Figure~\ref{fig:scale}). RAPPOR's relative error
+falls close to $1/\sqrt{n}$: at $\varepsilon=4$ from 0.59 to 0.17, with recall@10
+reaching 1.0. At $\varepsilon=1$ recall climbs from 0.26 to 0.82, so 16 times
+more users buy about what $\varepsilon=4$ buys at Vermont's size. The central
+error does not depend on $n$, so its relative error falls like $1/n$.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig3_scale.pdf}
+  \caption{Vermont replicated 1--16 times: recall@10 (left) and mean relative
+           error on the top-50 categories (right, log scale) against the number
+           of users, mean $\pm$ std over 5 seeds; dotted line $\propto 1/\sqrt{n}$.}
+  \label{fig:scale}
+\end{figure}
+
 %=====================================================================
 \section{Discussion, conclusion and open challenges}
 \label{sec:discussion}
@@ -344,7 +361,7 @@ answer, so a breach or a subpoena exposes nothing. At 288k users the price is
 high: RAPPOR needs $\varepsilon \approx 4$ to recover eight of the top ten, where a
 trusted curator is exact at $\varepsilon = 0.5$. This is why Google and Apple run
 local DP only over millions of devices: the noise grows like $\sqrt{n}$ while the
-counts grow like $n$. For Vermont we would choose $\varepsilon = 4$: one report
+counts grow like $n$, as Figure~\ref{fig:scale} confirms. For Vermont we would choose $\varepsilon = 4$: one report
 then costs $\varepsilon_1 \approx 1$, the differencing attack stays at chance, and
 the six largest categories stay in the top six. Open challenges: RAPPOR decodes
 only against a known candidate list, so a category nobody listed is invisible;
@@ -365,11 +382,11 @@ checked, and all text was reviewed and edited by the group.
 \section{Group members contribution}
 %=====================================================================
 
-Name1 Surname1: data preparation, differencing attack, Figure~\ref{fig:attack},
-Sections 1--4. Name2 Surname2: RAPPOR client and server, sanity checks,
-Section~5 (RAPPOR). Name3 Surname3: central baseline, experiment sweep,
-Figure~\ref{fig:ru} and Table~\ref{tab:top10-eps4}, Sections 5 (results) to 8,
-slides.
+Maxime Henry: data preparation, differencing attack, Figure~\ref{fig:attack},
+Sections 1--4. Laszlo Kosa: RAPPOR client and server, sanity checks,
+Section~5 (RAPPOR). Ivan Radovanovic: central baseline, experiment sweep,
+population-scaling experiment, Figures~\ref{fig:ru} and~\ref{fig:scale},
+Table~\ref{tab:top10-eps4}, Sections 5 (results) to 8, slides.
 
 %=====================================================================
 \begin{thebibliography}{9}

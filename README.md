@@ -9,12 +9,15 @@ top-10 categories as a function of epsilon.
 
 | File | Owner | What it does |
 | --- | --- | --- |
-| `data_prep.py` | Person 1 | raw dumps -> `favourites.csv`, `candidates.json`, `true_counts.json` |
-| `attack.py` | Person 1 | differencing attack on weekly counts, Figure 1 |
-| `rappor.py` | Person 2 | RAPPOR client + server |
-| `test_rappor.py` | Person 2 | sanity checks of `rappor.py` -> `results/rappor_*` |
-| `central.py` | Person 3 | central-DP baseline (Laplace on the true histogram) |
-| `run.py` | Person 3 | epsilon/seed sweep -> `results.csv`, Figure 2, top-10 table |
+| `data_prep.py` | Maxime Henry | raw dumps -> `favourites.csv`, `candidates.json`, `true_counts.json` |
+| `attack.py` | Maxime Henry | differencing attack on weekly counts, Figure 1 |
+| `rappor.py` | Laszlo Kosa | RAPPOR client + server |
+| `test_rappor.py` | Laszlo Kosa | sanity checks of `rappor.py` -> `results/rappor_*` |
+| `central.py` | Ivan Radovanovic | central-DP baseline (Laplace on the true histogram) |
+| `run.py` | Ivan Radovanovic | epsilon/seed sweep of both mechanisms -> `results/results.csv` |
+| `scale.py` | Ivan Radovanovic | same at eps = 1, 4 on Vermont replicated x1..x16 -> `results/scale.csv` |
+| `plot.py` | Ivan Radovanovic | Figure 2 (r-u map), Figure 3 (scaling), top-10 table `results/top10_eps4.tex` |
+| `slides/make_slides.py` | Ivan Radovanovic | builds `slides/PPIA_HW2_presentation.pptx` from the figures and table |
 
 Shared function shape so the pieces fit:
 
@@ -134,30 +137,22 @@ caps by parsing the .tex, so the claim is verifiable rather than asserted:
 section                                        chars  limit  status
 The setting                                     1492   1500  ok (8 left)
 The data                                        2309   4000  ok (1691 left)
-Utility                                         1290      -  free
-Risks and threats                               2192      -  free
-Implementing privacy-preserving solutions       2742   9000  ok (6258 left)  + todo
-Discussion, conclusion and open challenges       141   1500  ok (1359 left)  + todo
-GenAI disclosure                                 141      -  free  + todo
-Group members contribution                       141      -  free  + todo
+Utility                                         1298      -  free
+Risks and threats                               2208      -  free
+Implementing privacy-preserving solutions       4125   9000  ok (4875 left)
+Discussion, conclusion and open challenges      1091   1500  ok (409 left)
+GenAI disclosure                                 363      -  free
+Group members contribution                       434      -  free
 ```
 
-Sections 1-4 are written (Person 1), and Section 5 part 1, RAPPOR (Person 2);
-the rest of Section 5 and sections 6-8 are red `\todo` placeholders for Person 3
-(results, r-u map, discussion, disclosure, contributions). Nothing marked TODO should survive into the submitted PDF. Floats
-and `\todo` text are excluded from the counts, since neither is prose.
-
-The template maxima are generous: 1,500 + 4,000 + 9,000 + 1,500 characters of
-prose plus three floats runs well past six pages, so the binding constraint is
-the page target, not the caps. Sections 1-4 and the three floats end near the top
-of page 4. At about 2,550 characters per page, the 2.85 pages left hold roughly
-7,100 characters, of which Figure 2 and the top-10 table take about 1,300: that
-is Section 5 about 3,800, Section 6 about 1,100, Sections 7-8 about 600, and a
-quarter page of bibliography. Those budgets are written into each TODO.
+All eight sections are written: 1-4 by Maxime Henry, Section 5 RAPPOR by Laszlo Kosa,
+the rest of Section 5 (results, population scaling) and Sections 6-8 by Ivan Radovanovic.
+Floats are excluded from the counts, since they are not prose. The report is 7 pages
+with three figures and three tables in addition to the template's text.
 
 ```bash
 cd report && python3 limits.py         # character counts against the caps
-cd report && latexmk -pdf main.tex     # main.pdf is committed, so this is optional
+cd report && pdflatex main.tex         # run twice; main.pdf is committed, so this is optional
 ```
 
 ## Reproducing
@@ -167,7 +162,12 @@ python3 data_prep.py --raw-dir ../   # ~7 s, writes data/
 python3 attack.py                    # writes figures/fig1_attack.* + results/attack.csv
 python3 test_rappor.py               # ~2.5 min, writes results/rappor_eps.csv + rappor_checks.json
 python3 test_rappor.py --only 2 --eps 1 --seeds 10   # NNLS bias at eps = 1 (and 8)
+python3 central.py                   # self-check: top-50 error ~ 2/eps
+python3 run.py                       # ~2 min, writes results/results.csv
+python3 scale.py                     # ~20 min, writes results/scale.csv
+python3 plot.py                      # writes figures/fig2_*, figures/fig3_*, results/top10_eps4.tex
+python3 slides/make_slides.py        # writes slides/PPIA_HW2_presentation.pptx
 ```
 
-Requires numpy, scipy and matplotlib. Everything is seeded with
+Requires numpy, scipy and matplotlib (and python-pptx for the slides). Everything is seeded with
 `numpy.random.default_rng(seed)`; no global seeds, no Python `hash()`.
